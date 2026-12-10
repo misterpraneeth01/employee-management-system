@@ -23,16 +23,34 @@ A lightweight, zero-dependency Employee Management System built with **Python 3*
 ├── ems/
 │   ├── __init__.py
 │   ├── db.py            # SQLite connection and schema initialization
+│   ├── repository.py    # Employee CRUD & aggregate query functions
 │   ├── server.py        # HTTP server and REST API routing
 │   └── validators.py    # Input validation rules
 ├── static/
 │   ├── index.html       # Web dashboard markup
 │   ├── styles.css       # Application styling
 │   └── app.js           # Frontend logic
-├── tests/               # Automated unit and API tests
+├── tests/
+│   ├── test_db.py           # Schema and payload validation tests
+│   ├── test_registration.py # Employee registration tests
+│   ├── test_listing.py      # Listing, search, filter, and stats tests
+│   ├── test_update.py       # Employee update tests
+│   └── test_delete.py       # Employee deletion tests
 ├── .gitignore
 └── README.md
 ```
+
+## REST API Endpoints
+
+| Method | Endpoint | Description |
+| :--- | :--- | :--- |
+| `GET` | `/api/health` | Health check status |
+| `GET` | `/api/stats` | Workforce summary statistics |
+| `GET` | `/api/employees` | List employees (supports `?search=`, `?department=`, `?status=`) |
+| `GET` | `/api/employees/<id>` | Fetch single employee record |
+| `POST` | `/api/employees` | Register a new employee |
+| `PUT` | `/api/employees/<id>` | Update existing employee details |
+| `DELETE` | `/api/employees/<id>` | Delete an employee record |
 
 ## Setup & Running Locally
 

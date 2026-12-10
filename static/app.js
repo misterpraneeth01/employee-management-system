@@ -177,6 +177,7 @@ function renderEmployeesTable(employees) {
         <td>
           <div class="actions-cell" data-actions-for="${emp.id}">
             <button class="btn btn-secondary btn-sm edit-btn" type="button" data-id="${emp.id}">Edit</button>
+            <button class="btn btn-danger btn-sm delete-btn" type="button" data-id="${emp.id}">Delete</button>
           </div>
         </td>
       </tr>`
@@ -214,6 +215,45 @@ async function refreshEmployees() {
 
 window.refreshEmployees = refreshEmployees;
 
+let pendingDeleteId = null;
+
+function openDeleteModal(employeeId) {
+  const emp = (window.__employeesCache || []).find((item) => item.id === employeeId);
+  if (!emp) return;
+  pendingDeleteId = emp.id;
+  const modal = document.getElementById("delete-modal");
+  const text = document.getElementById("delete-confirm-text");
+  if (text) {
+    text.textContent = `Are you sure you want to remove ${emp.full_name} (${emp.employee_code}) from the directory?`;
+  }
+  if (modal) modal.classList.remove("hidden");
+}
+
+function closeDeleteModal() {
+  pendingDeleteId = null;
+  const modal = document.getElementById("delete-modal");
+  if (modal) modal.classList.add("hidden");
+}
+
+async function confirmDeleteEmployee() {
+  if (pendingDeleteId === null) return;
+  try {
+    const res = await fetch(`/api/employees/${pendingDeleteId}`, {
+      method: "DELETE",
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showToast(data.error || "Unable to delete employee.", "error");
+      return;
+    }
+    closeDeleteModal();
+    showToast("Employee record deleted.", "success");
+    await refreshEmployees();
+  } catch {
+    showToast("Network error while deleting employee.", "error");
+  }
+}
+
 document.addEventListener("DOMContentLoaded", () => {
   checkHealth();
   refreshEmployees();
@@ -224,6 +264,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const searchInput = document.getElementById("search-input");
   const deptFilter = document.getElementById("filter-department");
   const statusFilter = document.getElementById("filter-status");
+  const closeDeleteBtn = document.getElementById("close-delete-modal-btn");
+  const cancelDeleteBtn = document.getElementById("cancel-delete-btn");
+  const confirmDeleteBtn = document.getElementById("confirm-delete-btn");
 
   if (openBtn) openBtn.addEventListener("click", openRegisterModal);
   if (closeBtn) closeBtn.addEventListener("click", closeEmployeeModal);
@@ -232,6 +275,9 @@ document.addEventListener("DOMContentLoaded", () => {
   if (searchInput) searchInput.addEventListener("input", refreshEmployees);
   if (deptFilter) deptFilter.addEventListener("change", refreshEmployees);
   if (statusFilter) statusFilter.addEventListener("change", refreshEmployees);
+  if (closeDeleteBtn) closeDeleteBtn.addEventListener("click", closeDeleteModal);
+  if (cancelDeleteBtn) cancelDeleteBtn.addEventListener("click", closeDeleteModal);
+  if (confirmDeleteBtn) confirmDeleteBtn.addEventListener("click", confirmDeleteEmployee);
 
   const tbody = document.getElementById("employees-tbody");
   if (tbody) {
@@ -239,6 +285,11 @@ document.addEventListener("DOMContentLoaded", () => {
       const editBtn = event.target.closest(".edit-btn");
       if (editBtn) {
         openEditModal(Number(editBtn.dataset.id));
+        return;
+      }
+      const deleteBtn = event.target.closest(".delete-btn");
+      if (deleteBtn) {
+        openDeleteModal(Number(deleteBtn.dataset.id));
       }
     });
   }
