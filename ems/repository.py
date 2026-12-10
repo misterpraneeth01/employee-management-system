@@ -172,3 +172,10 @@ def update_employee(
             "SELECT * FROM employees WHERE id = ?", (employee_id,)
         ).fetchone()
         return _row_to_dict(row)
+
+
+def delete_employee(db_path: str | Path, employee_id: int) -> bool:
+    """Delete an employee record by ID, returning True if a row was removed."""
+    with open_db(db_path) as conn:
+        cursor = conn.execute("DELETE FROM employees WHERE id = ?", (employee_id,))
+        return cursor.rowcount > 0

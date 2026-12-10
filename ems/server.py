@@ -14,6 +14,7 @@ from ems.db import DEFAULT_DB_PATH, init_db
 from ems.repository import (
     DuplicateEmployeeError,
     create_employee,
+    delete_employee,
     get_employee,
     get_workforce_stats,
     list_employees,
@@ -168,6 +169,20 @@ class EMSRequestHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "Employee not found."})
             return
         self.send_json(HTTPStatus.OK, {"employee": employee})
+
+    def do_DELETE(self) -> None:
+        """Handle DELETE requests for removing an employee record."""
+        parsed = urlparse(self.path)
+        emp_id = self._parse_employee_id(parsed.path)
+        if emp_id is None:
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found."})
+            return
+
+        deleted = delete_employee(self.db_path, emp_id)
+        if not deleted:
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Employee not found."})
+            return
+        self.send_json(HTTPStatus.OK, {"deleted_id": emp_id})
 
 
 def create_server(
