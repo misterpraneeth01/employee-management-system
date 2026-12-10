@@ -134,3 +134,41 @@ def get_workforce_stats(db_path: str | Path) -> dict[str, Any]:
             "departments_count": int(row["departments_count"] or 0),
             "average_salary": float(row["average_salary"] or 0.0),
         }
+
+
+def update_employee(
+    db_path: str | Path, employee_id: int, payload: dict[str, Any]
+) -> dict[str, Any] | None:
+    """Update an existing employee record and return the updated row, or None if missing."""
+    cleaned = validate_employee_payload(payload, partial=True)
+    if not cleaned:
+        return get_employee(db_path, employee_id)
+
+    cleaned["updated_at"] = _utc_now_iso()
+    assignments = ", ".join(f"{field} = ?" for field in cleaned)
+    values = list(cleaned.values()) + [employee_id]
+
+    with open_db(db_path) as conn:
+        existing = conn.execute(
+            "SELECT id FROM employees WHERE id = ?", (employee_id,)
+        ).fetchone()
+        if not existing:
+            return None
+
+        try:
+            conn.execute(
+                f"UPDATE employees SET {assignments} WHERE id = ?",
+                values,
+            )
+        except sqlite3.IntegrityError as exc:
+            msg = str(exc).lower()
+            if "email" in msg:
+                raise DuplicateEmployeeError("An employee with this email already exists.") from exc
+            if "employee_code" in msg:
+                raise DuplicateEmployeeError("An employee with this employee code already exists.") from exc
+            raise DuplicateEmployeeError("Duplicate employee record.") from exc
+
+        row = conn.execute(
+            "SELECT * FROM employees WHERE id = ?", (employee_id,)
+        ).fetchone()
+        return _row_to_dict(row)
