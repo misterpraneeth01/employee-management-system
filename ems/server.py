@@ -17,6 +17,7 @@ from ems.repository import (
     get_employee,
     get_workforce_stats,
     list_employees,
+    update_employee,
 )
 from ems.validators import ValidationError
 
@@ -139,6 +140,34 @@ class EMSRequestHandler(BaseHTTPRequestHandler):
             return
 
         self.send_json(HTTPStatus.CREATED, {"employee": employee})
+
+    def do_PUT(self) -> None:
+        """Handle PUT requests for updating an existing employee record."""
+        parsed = urlparse(self.path)
+        emp_id = self._parse_employee_id(parsed.path)
+        if emp_id is None:
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found."})
+            return
+
+        try:
+            payload = self.read_json_body()
+            employee = update_employee(self.db_path, emp_id, payload)
+        except (ValueError, json.JSONDecodeError) as exc:
+            if isinstance(exc, ValidationError):
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "Validation failed.", "details": exc.errors},
+                )
+            elif isinstance(exc, DuplicateEmployeeError):
+                self.send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
+            else:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON request body."})
+            return
+
+        if not employee:
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "Employee not found."})
+            return
+        self.send_json(HTTPStatus.OK, {"employee": employee})
 
 
 def create_server(
