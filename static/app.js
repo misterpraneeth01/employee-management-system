@@ -21,13 +21,49 @@ async function checkHealth() {
   }
 }
 
+let editingEmployeeId = null;
+
 function openRegisterModal() {
   const modal = document.getElementById("employee-modal");
   const form = document.getElementById("employee-form");
   const errBox = document.getElementById("form-error");
+  const title = document.getElementById("modal-title");
+  const submitBtn = document.getElementById("submit-employee-btn");
   if (!modal || !form) return;
+  editingEmployeeId = null;
   form.reset();
+  if (title) title.textContent = "Register New Employee";
+  if (submitBtn) submitBtn.textContent = "Save Employee";
   document.getElementById("hire_date").value = new Date().toISOString().slice(0, 10);
+  if (errBox) {
+    errBox.textContent = "";
+    errBox.classList.add("hidden");
+  }
+  modal.classList.remove("hidden");
+}
+
+function openEditModal(employeeId) {
+  const emp = (window.__employeesCache || []).find((item) => item.id === employeeId);
+  if (!emp) return;
+  const modal = document.getElementById("employee-modal");
+  const form = document.getElementById("employee-form");
+  const errBox = document.getElementById("form-error");
+  const title = document.getElementById("modal-title");
+  const submitBtn = document.getElementById("submit-employee-btn");
+  if (!modal || !form) return;
+
+  editingEmployeeId = emp.id;
+  if (title) title.textContent = `Edit Employee (${emp.employee_code})`;
+  if (submitBtn) submitBtn.textContent = "Update Employee";
+  form.full_name.value = emp.full_name;
+  form.email.value = emp.email;
+  form.department.value = emp.department;
+  form.role.value = emp.role;
+  form.salary.value = emp.salary;
+  form.hire_date.value = emp.hire_date;
+  form.employee_code.value = emp.employee_code;
+  form.status.value = emp.status;
+
   if (errBox) {
     errBox.textContent = "";
     errBox.classList.add("hidden");
@@ -37,6 +73,7 @@ function openRegisterModal() {
 
 function closeEmployeeModal() {
   const modal = document.getElementById("employee-modal");
+  editingEmployeeId = null;
   if (modal) modal.classList.add("hidden");
 }
 
@@ -48,9 +85,13 @@ async function handleEmployeeFormSubmit(event) {
   const payload = Object.fromEntries(formData.entries());
   if (!payload.employee_code) delete payload.employee_code;
 
+  const isEdit = editingEmployeeId !== null;
+  const url = isEdit ? `/api/employees/${editingEmployeeId}` : "/api/employees";
+  const method = isEdit ? "PUT" : "POST";
+
   try {
-    const res = await fetch("/api/employees", {
-      method: "POST",
+    const res = await fetch(url, {
+      method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
     });
@@ -69,12 +110,17 @@ async function handleEmployeeFormSubmit(event) {
     }
 
     closeEmployeeModal();
-    showToast(`Registered ${data.employee.full_name} (${data.employee.employee_code})`, "success");
+    showToast(
+      isEdit
+        ? `Updated ${data.employee.full_name} (${data.employee.employee_code})`
+        : `Registered ${data.employee.full_name} (${data.employee.employee_code})`,
+      "success"
+    );
     if (typeof window.refreshEmployees === "function") {
       await window.refreshEmployees();
     }
   } catch {
-    showToast("Network error while registering employee.", "error");
+    showToast("Network error while saving employee.", "error");
   }
 }
 
@@ -130,7 +176,7 @@ function renderEmployeesTable(employees) {
         <td><span class="badge ${statusBadgeClass(emp.status)}">${escapeHtml(emp.status)}</span></td>
         <td>
           <div class="actions-cell" data-actions-for="${emp.id}">
-            <span class="muted">View only</span>
+            <button class="btn btn-secondary btn-sm edit-btn" type="button" data-id="${emp.id}">Edit</button>
           </div>
         </td>
       </tr>`
@@ -186,4 +232,14 @@ document.addEventListener("DOMContentLoaded", () => {
   if (searchInput) searchInput.addEventListener("input", refreshEmployees);
   if (deptFilter) deptFilter.addEventListener("change", refreshEmployees);
   if (statusFilter) statusFilter.addEventListener("change", refreshEmployees);
+
+  const tbody = document.getElementById("employees-tbody");
+  if (tbody) {
+    tbody.addEventListener("click", (event) => {
+      const editBtn = event.target.closest(".edit-btn");
+      if (editBtn) {
+        openEditModal(Number(editBtn.dataset.id));
+      }
+    });
+  }
 });
