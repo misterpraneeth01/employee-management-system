@@ -22,6 +22,22 @@
   <main class="container">
     <section id="stats-section" class="stats-grid" aria-label="Workforce summary">
       <div class="stat-card">
+        <span class="stat-label">Total Employees</span>
+        <strong id="stat-total" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Active Workforce</span>
+        <strong id="stat-active" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Departments</span>
+        <strong id="stat-departments" class="stat-value">0</strong>
+      </div>
+      <div class="stat-card">
+        <span class="stat-label">Average Salary</span>
+        <strong id="stat-salary" class="stat-value">$0</strong>
+      </div>
+      <div class="stat-card">
         <span class="stat-label">System Status</span>
         <strong id="health-indicator" class="stat-value">Checking...</strong>
       </div>
@@ -30,8 +46,47 @@
     <section id="workspace-section" class="panel">
       <div class="panel-header">
         <h2>Employee Directory</h2>
+        <div class="filters-bar">
+          <input id="search-input" type="search" placeholder="Search name, email, code, role..." aria-label="Search employees" />
+          <select id="filter-department" aria-label="Filter by department">
+            <option value="">All Departments</option>
+            <option value="Engineering">Engineering</option>
+            <option value="Product">Product</option>
+            <option value="Design">Design</option>
+            <option value="People Operations">People Operations</option>
+            <option value="Finance">Finance</option>
+            <option value="Sales">Sales</option>
+          </select>
+          <select id="filter-status" aria-label="Filter by status">
+            <option value="">All Statuses</option>
+            <option value="Active">Active</option>
+            <option value="On Leave">On Leave</option>
+            <option value="Inactive">Inactive</option>
+          </select>
+        </div>
       </div>
-      <p class="muted">Use <strong>+ Register Employee</strong> above to add a new employee record.</p>
+
+      <div class="table-wrapper">
+        <table class="employee-table">
+          <thead>
+            <tr>
+              <th>Code</th>
+              <th>Employee</th>
+              <th>Department</th>
+              <th>Role</th>
+              <th>Salary</th>
+              <th>Hire Date</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="employees-tbody">
+            <tr>
+              <td colspan="8" class="empty-state">Loading employees...</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
     </section>
   </main>
 
