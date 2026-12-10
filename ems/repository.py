@@ -70,3 +70,67 @@ def create_employee(db_path: str | Path, payload: dict[str, Any]) -> dict[str, A
             "SELECT * FROM employees WHERE id = ?", (cursor.lastrowid,)
         ).fetchone()
         return _row_to_dict(row)
+
+
+def list_employees(
+    db_path: str | Path,
+    *,
+    search: str | None = None,
+    department: str | None = None,
+    status: str | None = None,
+) -> list[dict[str, Any]]:
+    """Return employees filtered by optional search query, department, and status."""
+    clauses: list[str] = []
+    params: list[Any] = []
+
+    if search and search.strip():
+        pattern = f"%{search.strip().lower()}%"
+        clauses.append(
+            "(LOWER(full_name) LIKE ? OR LOWER(email) LIKE ? OR LOWER(employee_code) LIKE ? OR LOWER(role) LIKE ?)"
+        )
+        params.extend([pattern, pattern, pattern, pattern])
+
+    if department and department.strip():
+        clauses.append("department = ?")
+        params.append(department.strip())
+
+    if status and status.strip():
+        clauses.append("status = ?")
+        params.append(status.strip())
+
+    where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    query = f"SELECT * FROM employees {where_sql} ORDER BY id DESC"
+
+    with open_db(db_path) as conn:
+        rows = conn.execute(query, params).fetchall()
+        return [_row_to_dict(row) for row in rows]
+
+
+def get_employee(db_path: str | Path, employee_id: int) -> dict[str, Any] | None:
+    """Return a single employee by primary key ID, or None if not found."""
+    with open_db(db_path) as conn:
+        row = conn.execute(
+            "SELECT * FROM employees WHERE id = ?", (employee_id,)
+        ).fetchone()
+        return _row_to_dict(row) if row else None
+
+
+def get_workforce_stats(db_path: str | Path) -> dict[str, Any]:
+    """Compute aggregate employee counts and average salary."""
+    with open_db(db_path) as conn:
+        row = conn.execute(
+            """
+            SELECT
+                COUNT(*) AS total_employees,
+                SUM(CASE WHEN status = 'Active' THEN 1 ELSE 0 END) AS active_employees,
+                COUNT(DISTINCT department) AS departments_count,
+                COALESCE(ROUND(AVG(salary), 2), 0.0) AS average_salary
+            FROM employees
+            """
+        ).fetchone()
+        return {
+            "total_employees": int(row["total_employees"] or 0),
+            "active_employees": int(row["active_employees"] or 0),
+            "departments_count": int(row["departments_count"] or 0),
+            "average_salary": float(row["average_salary"] or 0.0),
+        }

@@ -8,10 +8,16 @@ from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Any
-from urllib.parse import urlparse
+from urllib.parse import parse_qs, urlparse
 
 from ems.db import DEFAULT_DB_PATH, init_db
-from ems.repository import DuplicateEmployeeError, create_employee
+from ems.repository import (
+    DuplicateEmployeeError,
+    create_employee,
+    get_employee,
+    get_workforce_stats,
+    list_employees,
+)
 from ems.validators import ValidationError
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
@@ -64,11 +70,46 @@ class EMSRequestHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def _parse_employee_id(self, path: str) -> int | None:
+        prefix = "/api/employees/"
+        if not path.startswith(prefix):
+            return None
+        raw_id = path[len(prefix) :].strip("/")
+        if not raw_id.isdigit():
+            return None
+        return int(raw_id)
+
     def do_GET(self) -> None:
-        """Handle GET requests for health checks and static assets."""
+        """Handle GET requests for employee queries, stats, health checks, and static assets."""
         parsed = urlparse(self.path)
         if parsed.path == "/api/health":
             self.send_json(HTTPStatus.OK, {"status": "ok"})
+            return
+        if parsed.path == "/api/stats":
+            stats = get_workforce_stats(self.db_path)
+            self.send_json(HTTPStatus.OK, {"stats": stats})
+            return
+        if parsed.path == "/api/employees":
+            params = parse_qs(parsed.query)
+            employees = list_employees(
+                self.db_path,
+                search=params.get("search", [None])[0],
+                department=params.get("department", [None])[0],
+                status=params.get("status", [None])[0],
+            )
+            stats = get_workforce_stats(self.db_path)
+            self.send_json(HTTPStatus.OK, {"employees": employees, "stats": stats})
+            return
+        if parsed.path.startswith("/api/employees/"):
+            emp_id = self._parse_employee_id(parsed.path)
+            if emp_id is None:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid employee ID."})
+                return
+            employee = get_employee(self.db_path, emp_id)
+            if not employee:
+                self.send_json(HTTPStatus.NOT_FOUND, {"error": "Employee not found."})
+                return
+            self.send_json(HTTPStatus.OK, {"employee": employee})
             return
         if parsed.path.startswith("/api/"):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found."})
