@@ -11,6 +11,8 @@ from typing import Any
 from urllib.parse import urlparse
 
 from ems.db import DEFAULT_DB_PATH, init_db
+from ems.repository import DuplicateEmployeeError, create_employee
+from ems.validators import ValidationError
 
 STATIC_DIR = Path(__file__).resolve().parent.parent / "static"
 
@@ -72,6 +74,30 @@ class EMSRequestHandler(BaseHTTPRequestHandler):
             self.send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found."})
             return
         self.serve_static(parsed.path)
+
+    def do_POST(self) -> None:
+        """Handle POST requests for creating employee records."""
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/employees":
+            self.send_json(HTTPStatus.NOT_FOUND, {"error": "API endpoint not found."})
+            return
+
+        try:
+            payload = self.read_json_body()
+            employee = create_employee(self.db_path, payload)
+        except (ValueError, json.JSONDecodeError) as exc:
+            if isinstance(exc, ValidationError):
+                self.send_json(
+                    HTTPStatus.BAD_REQUEST,
+                    {"error": "Validation failed.", "details": exc.errors},
+                )
+            elif isinstance(exc, DuplicateEmployeeError):
+                self.send_json(HTTPStatus.CONFLICT, {"error": str(exc)})
+            else:
+                self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON request body."})
+            return
+
+        self.send_json(HTTPStatus.CREATED, {"employee": employee})
 
 
 def create_server(
